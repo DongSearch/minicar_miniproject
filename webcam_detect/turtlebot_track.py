@@ -174,9 +174,15 @@ class TurtlebotTracker(Node):
         if rgb is None or rgb.size == 0 or depth is None:
             return
         with self.lock:
+            first = self.rgb_image is None
             self.rgb_image   = rgb
             self.depth_image = depth
             self.depth_frame = depth_msg.header.frame_id
+        if first:
+            self.get_logger().info(
+                f'[SYNC] First RGB+depth pair received  '
+                f'rgb={rgb.shape}  depth={depth.shape}  '
+                f'depth_frame={depth_msg.header.frame_id}')
 
     # ── Main 5 Hz tick ───────────────────────────────────────────────────────
     def _tick(self):
@@ -186,7 +192,15 @@ class TurtlebotTracker(Node):
             fid   = self.depth_frame
             K     = self.K.copy()          if self.K           is not None else None
 
-        if rgb is None or depth is None or K is None:
+        if rgb is None or depth is None:
+            self.get_logger().warn(
+                'Waiting for synced RGB+depth — check topic names and sync_slop',
+                throttle_duration_sec=5.0)
+            return
+        if K is None:
+            self.get_logger().warn(
+                'Waiting for camera intrinsics (CameraInfo)',
+                throttle_duration_sec=5.0)
             return
 
         detections  = self._detect(rgb)
