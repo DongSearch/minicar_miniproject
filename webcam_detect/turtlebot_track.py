@@ -97,6 +97,8 @@ class TurtlebotTracker(Node):
         self.declare_parameter('min_depth',         0.2)
         self.declare_parameter('max_depth',         5.0)
         self.declare_parameter('show_window',       True)
+        self.declare_parameter('sync_slop',         1.0)   # max timestamp diff (s) for RGB+depth sync
+        self.declare_parameter('send_nav_goal',     True)  # accepted for compatibility; Nav2 is now handled by turtlebot_state
 
         self.rgb_topic   = self.get_parameter('rgb_topic').value
         self.depth_topic = self.get_parameter('depth_topic').value
@@ -106,6 +108,7 @@ class TurtlebotTracker(Node):
         self.min_depth   = float(self.get_parameter('min_depth').value)
         self.max_depth   = float(self.get_parameter('max_depth').value)
         self.show_window = bool(self.get_parameter('show_window').value)
+        sync_slop        = float(self.get_parameter('sync_slop').value)
 
         # Shared image state
         self.rgb_image    = None
@@ -132,7 +135,7 @@ class TurtlebotTracker(Node):
 
         self.rgb_sub   = Subscriber(self, CompressedImage, self.rgb_topic,   qos_profile=qos_profile_sensor_data)
         self.depth_sub = Subscriber(self, ROSImage,        self.depth_topic, qos_profile=qos_profile_sensor_data)
-        self.ts = ApproximateTimeSynchronizer([self.rgb_sub, self.depth_sub], queue_size=20, slop=1.0)
+        self.ts = ApproximateTimeSynchronizer([self.rgb_sub, self.depth_sub], queue_size=20, slop=sync_slop)
         self.ts.registerCallback(self._on_sync)
 
         # GUI thread
